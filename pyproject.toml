@@ -7,7 +7,21 @@ authors = [
     { name = "Sai-Srevan2004", email = "22bd1a057l@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "fastapi>=0.165.1",
+    "langchain>=1.5.2",
+    "langchain-community>=0.4.2",
+    "langchain-groq>=1.2.1",
+    "langgraph>=1.2.25",
+    "langsmith>=0.16.7",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pymysql>=1.2.4",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.1.9",
+    "sqlglot>=30.37.0",
+    "uvicorn>=0.55.0",
+]
 
 [project.scripts]
 app = "app:main"
