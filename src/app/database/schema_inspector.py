@@ -3,29 +3,17 @@ from functools import lru_cache
 from sqlalchemy import inspect
 
 from app.config.settings import get_settings
-from app.database.connection import get_dialect, get_engine
-
-DIALECT_LABELS = {
-    "mysql": "MySQL",
-    "postgresql": "PostgreSQL",
-}
+from app.database.connection import get_engine
 
 
-def get_dialect_label() -> str:
-    """Human-readable dialect name to put in the SQL-generation prompt."""
-    return DIALECT_LABELS[get_dialect()]
-
-
-def _describe(inspector, name: str, schema_name: str | None, kind: str) -> dict:
-    columns = inspector.get_columns(name, schema=schema_name)
+def _describe(inspector, name: str, kind: str) -> dict:
+    columns = inspector.get_columns(name)
 
     primary_key: list = []
     foreign_keys: list = []
     if kind == "table":
-        primary_key = inspector.get_pk_constraint(name, schema=schema_name).get(
-            "constrained_columns", []
-        )
-        foreign_keys = inspector.get_foreign_keys(name, schema=schema_name)
+        primary_key = inspector.get_pk_constraint(name).get("constrained_columns", [])
+        foreign_keys = inspector.get_foreign_keys(name)
 
     return {
         "type": kind,
@@ -55,23 +43,22 @@ def _describe(inspector, name: str, schema_name: str | None, kind: str) -> dict:
 
 def get_database_schema() -> dict:
     """
-    Inspect the connected MySQL / PostgreSQL database.
+    Inspect the connected MySQL database.
 
     Returns tables (and views) with columns, comments, primary keys and
     foreign keys. Does not retrieve actual table records.
-    Honors DB_SCHEMA (PostgreSQL) and SCHEMA_EXCLUDE_TABLES.
+    Honors SCHEMA_EXCLUDE_TABLES and SCHEMA_INCLUDE_VIEWS.
     """
     settings = get_settings()
     inspector = inspect(get_engine())
-    schema_name = settings.DB_SCHEMA or None
     excluded = {name.lower() for name in settings.SCHEMA_EXCLUDE_TABLES}
 
-    objects = [(n, "table") for n in inspector.get_table_names(schema=schema_name)]
+    objects = [(n, "table") for n in inspector.get_table_names()]
     if settings.SCHEMA_INCLUDE_VIEWS:
-        objects += [(n, "view") for n in inspector.get_view_names(schema=schema_name)]
+        objects += [(n, "view") for n in inspector.get_view_names()]
 
     return {
-        name: _describe(inspector, name, schema_name, kind)
+        name: _describe(inspector, name, kind)
         for name, kind in objects
         if name.lower() not in excluded
     }
@@ -79,7 +66,7 @@ def get_database_schema() -> dict:
 
 def format_schema_for_prompt(schema: dict) -> str:
     """Convert the discovered schema into readable text for the SQL-generation LLM."""
-    lines = [f"Database dialect: {get_dialect_label()}", ""]
+    lines = ["Database dialect: MySQL", ""]
 
     for name, details in schema.items():
         label = "View" if details.get("type") == "view" else "Table"

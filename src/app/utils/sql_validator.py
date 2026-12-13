@@ -4,35 +4,21 @@ from sqlglot.errors import OptimizeError, ParseError
 from sqlglot.optimizer.qualify import qualify
 
 from app.config.settings import get_settings
-from app.database.connection import get_dialect
 from app.database.schema_inspector import get_cached_schema
 
-# Our dialect name -> sqlglot dialect name
-SQLGLOT_DIALECTS = {
-    "mysql": "mysql",
-    "postgresql": "postgres",
-}
+DIALECT = "mysql"
 
-# Functions that can sleep, read files, take locks, reach other servers or change settings.
+# Functions that can sleep, read files, take locks or otherwise misbehave.
 FORBIDDEN_FUNCTIONS = {
-    # MySQL 
-    "sleep", "benchmark", "load_file", "get_lock", "release_lock",
-    "release_all_locks", "is_free_lock", "is_used_lock",
-    # PostgreSQL
-    "pg_sleep", "pg_sleep_for", "pg_sleep_until", "pg_read_file",
-    "pg_read_binary_file", "pg_ls_dir", "pg_stat_file", "pg_terminate_backend",
-    "pg_cancel_backend", "pg_reload_conf", "set_config", "lo_import",
-    "lo_export", "lo_get", "dblink", "dblink_exec", "query_to_xml",
-    "pg_advisory_lock", "pg_advisory_xact_lock",
+    "sleep",
+    "benchmark",
+    "load_file",
+    "get_lock",
+    "release_lock",
+    "release_all_locks",
+    "is_free_lock",
+    "is_used_lock",
 }
-
-
-def _namespace(dialect: str) -> str:
-    """The one database (MySQL) or schema (PostgreSQL) the agent may query."""
-    settings = get_settings()
-    if dialect == "mysql":
-        return settings.DB_NAME.lower()
-    return (settings.DB_SCHEMA or "public").lower()
 
 
 def _function_name(node: exp.Func) -> str:
@@ -46,12 +32,10 @@ def validate_sql(sql_query: str) -> tuple[bool, str]:
         return False, "SQL query is empty."
 
     try:
-        dialect = get_dialect()
-        sg_dialect = SQLGLOT_DIALECTS[dialect]
-        namespace = _namespace(dialect)
+        database_name = get_settings().DB_NAME.lower()
 
         statements = [
-            s for s in sqlglot.parse(sql_query, read=sg_dialect) if s is not None
+            s for s in sqlglot.parse(sql_query, read=DIALECT) if s is not None
         ]
 
         # Only one SQL statement is permitted.
@@ -71,7 +55,7 @@ def validate_sql(sql_query: str) -> tuple[bool, str]:
         if statement.find(exp.Lock):
             return False, "Locking SELECT queries are not allowed."
 
-        # Reject dangerous functions.
+        # Reject dangerous MySQL functions.
         for function in statement.find_all(exp.Func):
             name = _function_name(function)
             if name in FORBIDDEN_FUNCTIONS:
@@ -94,10 +78,10 @@ def validate_sql(sql_query: str) -> tuple[bool, str]:
         # Check every referenced table.
         for table in statement.find_all(exp.Table):
             if table.catalog:
-                return False, "Cross-database queries are not allowed."
+                return False, "Cross-catalog queries are not allowed."
 
-            if table.db and table.db.lower() != namespace:
-                return False, f"Access to '{table.db}' is not allowed."
+            if table.db and table.db.lower() != database_name:
+                return False, f"Access to database '{table.db}' is not allowed."
 
             table_name = table.name.lower()
 
@@ -110,9 +94,9 @@ def validate_sql(sql_query: str) -> tuple[bool, str]:
         # Validate every column against the real schema.
         qualify(
             statement.copy(),
-            dialect=sg_dialect,
-            db=namespace,
-            schema={namespace: allowed_schema},
+            dialect=DIALECT,
+            db=database_name,
+            schema={database_name: allowed_schema},
             validate_qualify_columns=True,
         )
 

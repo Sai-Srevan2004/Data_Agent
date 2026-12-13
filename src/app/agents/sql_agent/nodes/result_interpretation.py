@@ -1,3 +1,5 @@
+import json
+
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
@@ -6,9 +8,9 @@ from app.prompts.result_interpretation import (
     RESULT_INTERPRETATION_PROMPT,
 )
 from app.utils.llm import get_llm
-from app.agents.sql_agent.conversation import (
-    update_conversation_history,
-)
+
+# Only this many rows are sent to the LLM (keeps prompts within token limits).
+MAX_ROWS_FOR_LLM = 50
 
 
 def result_interpretation_node(state: SQLAgentState) -> dict:
@@ -22,6 +24,16 @@ def result_interpretation_node(state: SQLAgentState) -> dict:
             )
         }
 
+    all_rows = execution_result["rows"]
+    shown_rows = all_rows[:MAX_ROWS_FOR_LLM]
+
+    result_for_llm = {
+        **execution_result,
+        "rows": shown_rows,
+        "rows_shown": len(shown_rows),
+        "more_rows_not_shown": len(all_rows) > len(shown_rows),
+    }
+
     prompt = ChatPromptTemplate.from_template(
         RESULT_INTERPRETATION_PROMPT
     )
@@ -32,7 +44,10 @@ def result_interpretation_node(state: SQLAgentState) -> dict:
         {
             "question": state["user_question"],
             "sql_query": state["generated_sql_query"],
-            "execution_result": execution_result,
+            # default=str turns Decimal / date / datetime into clean strings
+            "execution_result": json.dumps(
+                result_for_llm, default=str, ensure_ascii=False
+            ),
         }
     )
 

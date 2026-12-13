@@ -3,6 +3,7 @@ from langchain_core.prompts import (
     MessagesPlaceholder,
 )
 
+from app.agents.sql_agent.conversation import trim_history
 from app.agents.sql_agent.query_models import QueryCurationResult
 from app.agents.sql_agent.state import SQLAgentState
 from app.prompts.query_curation import QUERY_CURATION_PROMPT
@@ -36,7 +37,7 @@ def query_curation_node(state: SQLAgentState) -> dict:
 
     result = chain.invoke(
         {
-            "chat_history": state["messages"],
+            "chat_history": trim_history(state["messages"]),
             "user_question": state["user_question"],
         }
     )

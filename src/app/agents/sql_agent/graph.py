@@ -1,4 +1,5 @@
 from langgraph.graph import StateGraph, START, END
+from langgraph.checkpoint.memory import MemorySaver
 
 from app.agents.sql_agent.state import SQLAgentState
 
@@ -33,8 +34,6 @@ from app.agents.sql_agent.routers import (
     route_after_execution,
     route_after_correction,
 )
-
-from langgraph.checkpoint.memory import MemorySaver
 
 
 def build_sql_agent():
@@ -97,9 +96,9 @@ def build_sql_agent():
         },
     )
 
-    # Final paths
-    graph.add_edge("result_interpretation", END)
-    graph.add_edge("clarification", END)
+    # Every path ends in final_response, which saves the turn to history
+    graph.add_edge("result_interpretation", "final_response")
+    graph.add_edge("clarification", "final_response")
     graph.add_edge("final_response", END)
 
     memory = MemorySaver()

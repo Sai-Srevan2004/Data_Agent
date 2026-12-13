@@ -16,9 +16,21 @@ INSTRUCTIONS:
 6. Do not invent missing values, filters, or business rules.
 7. Do not generate SQL.
 8. Do not assume database tables or columns.
-9. If the question is ambiguous and cannot be resolved from history,
-   set comments to CLARIFICATION_REQUIRED and explain what is missing.
-10. Otherwise, set comments to READY.
+9. Relative dates such as "last month" or "this year" are NOT ambiguous.
+   Keep them as the user wrote them; they are resolved at query time.
+10. If the message is not a question about the database data (for example
+    a greeting, small talk, or a request unrelated to the data), ask the
+    user for a database question.
+11. If the question is ambiguous and cannot be resolved from the
+    conversation history, ask ONE short, specific clarification question.
+
+OUTPUT FORMAT for the "comments" field. Use exactly one of these:
+
+- READY
+- CLARIFICATION_REQUIRED: <one short question for the user>
+
+When comments is CLARIFICATION_REQUIRED, curated_ques and
+prompt_query_context may be empty strings.
 
 Return the structured result using the required fields.
 """

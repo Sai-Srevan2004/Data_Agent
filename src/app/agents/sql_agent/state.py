@@ -7,7 +7,7 @@ class SQLAgentState(TypedDict):
     curated_ques: str
     prompt_query_context: str
     generated_sql_query: str
-    is_safe: str
+    is_safe: bool
     comments: str
     sql_query_execution_result: Any
     final_answer: str

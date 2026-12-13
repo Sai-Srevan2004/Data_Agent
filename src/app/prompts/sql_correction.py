@@ -15,8 +15,12 @@ QUERY CONTEXT:
 FAILED SQL QUERY:
 {failed_sql}
 
-DATABASE ERROR:
+ERROR:
 {error}
+
+The error comes either from the safety validator (for example an unknown
+table, an unresolved column, or a prohibited construct) or from the
+MySQL database itself.
 
 INSTRUCTIONS:
 
@@ -28,8 +32,11 @@ INSTRUCTIONS:
 6. Generate only one read-only SELECT query.
 7. Never generate INSERT, UPDATE, DELETE, DROP, ALTER, CREATE,
    TRUNCATE, or other data-modifying statements.
-8. Do not invent tables, columns, or business rules.
-9. Do not simply repeat the failed query without correcting it.
-10. Return only the corrected SQL query.
-11. Do not include Markdown fences or explanations.
+8. If the error names a prohibited function or construct, remove it.
+9. Compute relative dates with CURDATE(), NOW() and DATE_SUB(); never
+   hardcode the current date.
+10. Do not invent tables, columns, or business rules.
+11. Do not simply repeat the failed query without correcting it.
+12. Return only the corrected SQL query.
+13. Do not include Markdown fences or explanations.
 """

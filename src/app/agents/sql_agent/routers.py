@@ -2,14 +2,16 @@ MAX_RETRIES = 2
 
 
 def route_after_query_curation(state):
-    if state["comments"].startswith("CLARIFICATION_REQUIRED"):
+    comments = state.get("comments", "").strip().upper()
+
+    if comments.startswith("CLARIFICATION_REQUIRED"):
         return "clarification"
 
     return "sql_generation"
 
 
 def route_after_validation(state):
-    if state["is_safe"] == "Yes":
+    if state["is_safe"]:
         return "sql_execution"
 
     if state["retry_count"] < MAX_RETRIES:
@@ -19,7 +21,7 @@ def route_after_validation(state):
 
 
 def route_after_execution(state):
-    execution_result = state["sql_query_execution_result"]
+    execution_result = state.get("sql_query_execution_result") or {}
 
     if execution_result.get("success"):
         return "result_interpretation"

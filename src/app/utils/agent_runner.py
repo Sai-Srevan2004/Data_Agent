@@ -15,13 +15,14 @@ def run_sql_agent(
     previous_state = sql_agent.get_state(config)
     previous_messages = previous_state.values.get("messages", [])
 
+    # Every per-question field is reset here, so nothing leaks between turns.
     initial_state: SQLAgentState = {
         "messages": previous_messages,
         "user_question": user_question,
         "curated_ques": "",
         "prompt_query_context": "",
         "generated_sql_query": "",
-        "is_safe": "No",
+        "is_safe": False,
         "comments": "",
         "sql_query_execution_result": {},
         "final_answer": "",
