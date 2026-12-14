@@ -1,80 +1,75 @@
+-- Sample e-commerce database for the Text-to-SQL agent.
+-- Column comments matter: the agent reads them, so it knows the real values
+-- stored in coded columns (status, category, payment_method, ...).
 
-CREATE DATABASE IF NOT EXISTS retail_db;
+CREATE DATABASE IF NOT EXISTS shop CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE shop;
 
-USE retail_db;
+DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS order_items;
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS inventory;
+DROP TABLE IF EXISTS products;
+DROP TABLE IF EXISTS customers;
 
--- 1. Customers
 CREATE TABLE customers (
     customer_id INT AUTO_INCREMENT PRIMARY KEY,
-    first_name VARCHAR(50) NOT NULL,
-    last_name VARCHAR(50) NOT NULL,
-    email VARCHAR(100) UNIQUE NOT NULL,
-    city VARCHAR(100),
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    first_name  VARCHAR(50)  NOT NULL,
+    last_name   VARCHAR(50)  NOT NULL,
+    email       VARCHAR(100) NOT NULL,
+    city        VARCHAR(100) NULL COMMENT 'City where the customer lives',
+    created_at  DATETIME     NULL COMMENT 'When the customer account was created'
 );
 
--- 2. Products
 CREATE TABLE products (
-    product_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id   INT AUTO_INCREMENT PRIMARY KEY,
     product_name VARCHAR(150) NOT NULL,
-    category VARCHAR(100),
-    price DECIMAL(10, 2) NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    category     VARCHAR(100) NULL COMMENT 'One of: Electronics, Clothing, Home & Kitchen, Books, Sports',
+    price        DECIMAL(10, 2) NOT NULL COMMENT 'Current selling price per unit',
+    created_at   DATETIME NULL
 );
 
--- 3. Orders
+CREATE TABLE inventory (
+    inventory_id   INT AUTO_INCREMENT PRIMARY KEY,
+    product_id     INT NOT NULL,
+    stock_quantity INT NOT NULL COMMENT 'Units currently in stock; 0 means out of stock',
+    last_updated   DATETIME NULL,
+    FOREIGN KEY (product_id) REFERENCES products (product_id)
+);
+
 CREATE TABLE orders (
-    order_id INT AUTO_INCREMENT PRIMARY KEY,
-    customer_id INT NOT NULL,
-    order_date DATETIME NOT NULL,
-    status VARCHAR(30) NOT NULL,
-    total_amount DECIMAL(12, 2) NOT NULL,
-
-    CONSTRAINT fk_orders_customers
-        FOREIGN KEY (customer_id)
-        REFERENCES customers(customer_id)
+    order_id     INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id  INT NOT NULL,
+    order_date   DATETIME NOT NULL,
+    status       VARCHAR(30) NOT NULL COMMENT 'One of: Pending, Shipped, Delivered, Cancelled',
+    total_amount DECIMAL(12, 2) NOT NULL COMMENT 'Order total: sum of quantity * unit_price of its items',
+    FOREIGN KEY (customer_id) REFERENCES customers (customer_id)
 );
 
--- 4. Order Items
 CREATE TABLE order_items (
     order_item_id INT AUTO_INCREMENT PRIMARY KEY,
-    order_id INT NOT NULL,
-    product_id INT NOT NULL,
-    quantity INT NOT NULL,
-    unit_price DECIMAL(10, 2) NOT NULL,
-
-    CONSTRAINT fk_items_orders
-        FOREIGN KEY (order_id)
-        REFERENCES orders(order_id),
-
-    CONSTRAINT fk_items_products
-        FOREIGN KEY (product_id)
-        REFERENCES products(product_id)
+    order_id      INT NOT NULL,
+    product_id    INT NOT NULL,
+    quantity      INT NOT NULL,
+    unit_price    DECIMAL(10, 2) NOT NULL COMMENT 'Price per unit at the time of the order',
+    FOREIGN KEY (order_id)   REFERENCES orders (order_id),
+    FOREIGN KEY (product_id) REFERENCES products (product_id)
 );
 
--- 5. Payments
 CREATE TABLE payments (
-    payment_id INT AUTO_INCREMENT PRIMARY KEY,
-    order_id INT NOT NULL,
-    payment_date DATETIME,
-    payment_method VARCHAR(50),
-    amount DECIMAL(12, 2) NOT NULL,
-    payment_status VARCHAR(30) NOT NULL,
-
-    CONSTRAINT fk_payments_orders
-        FOREIGN KEY (order_id)
-        REFERENCES orders(order_id)
+    payment_id     INT AUTO_INCREMENT PRIMARY KEY,
+    order_id       INT NOT NULL,
+    payment_date   DATETIME NULL COMMENT 'NULL while the payment is still pending',
+    payment_method VARCHAR(50) NULL COMMENT 'One of: Credit Card, UPI, Net Banking, Cash on Delivery',
+    amount         DECIMAL(12, 2) NOT NULL,
+    payment_status VARCHAR(30) NOT NULL COMMENT 'One of: Paid, Pending, Failed, Refunded',
+    FOREIGN KEY (order_id) REFERENCES orders (order_id)
 );
 
--- 6. Inventory
-CREATE TABLE inventory (
-    inventory_id INT AUTO_INCREMENT PRIMARY KEY,
-    product_id INT NOT NULL UNIQUE,
-    stock_quantity INT NOT NULL,
-    last_updated DATETIME DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP,
 
-    CONSTRAINT fk_inventory_products
-        FOREIGN KEY (product_id)
-        REFERENCES products(product_id)
-);
+
+-- Least-privilege account for the agent. The agent should never connect as root.
+-- Change the password before using this anywhere except a local demo.
+CREATE USER IF NOT EXISTS 'sql_agent_ro'@'%' IDENTIFIED BY 'read_only_12345';
+GRANT SELECT ON shop.* TO 'sql_agent_ro'@'%';
+FLUSH PRIVILEGES;

@@ -32,7 +32,8 @@ def validate_sql(sql_query: str) -> tuple[bool, str]:
         return False, "SQL query is empty."
 
     try:
-        database_name = get_settings().DB_NAME.lower()
+        settings = get_settings()
+        database_name = settings.DB_NAME.lower()
 
         statements = [
             s for s in sqlglot.parse(sql_query, read=DIALECT) if s is not None
@@ -61,8 +62,18 @@ def validate_sql(sql_query: str) -> tuple[bool, str]:
             if name in FORBIDDEN_FUNCTIONS:
                 return False, f"Prohibited SQL function: {name}"
 
+        # A bare * would return excluded columns, because the original query
+        # (not the validated copy) is what runs. COUNT(*) is still fine.
+        if settings.SCHEMA_EXCLUDE_COLUMNS:
+            for star in statement.find_all(exp.Star):
+                if not isinstance(star.parent, exp.Count):
+                    return False, (
+                        "SELECT * is not allowed. "
+                        "List the needed columns explicitly."
+                    )
+
         # Real tables/views the agent may see (already filtered by the
-        # exclude list, so excluded tables are rejected here too).
+        # exclude lists, so excluded tables and columns are rejected here too).
         database_schema = get_cached_schema()
 
         allowed_schema = {

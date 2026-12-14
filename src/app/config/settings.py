@@ -19,7 +19,9 @@ class Settings(BaseSettings):
     DB_PASSWORD: SecretStr
     DB_QUERY_TIMEOUT_SECONDS: int = 15
 
+    # Tables and columns the agent must never see, query or return.
     SCHEMA_EXCLUDE_TABLES: list[str] = []
+    SCHEMA_EXCLUDE_COLUMNS: list[str] = ["customers.email"]  # "table.column", e.g. ["customers.email"]
     SCHEMA_INCLUDE_VIEWS: bool = True
 
     model_config = SettingsConfigDict(

@@ -6,8 +6,14 @@ from app.config.settings import get_settings
 from app.database.connection import get_engine
 
 
-def _describe(inspector, name: str, kind: str) -> dict:
-    columns = inspector.get_columns(name)
+def _describe(inspector, name: str, kind: str, excluded_columns: set[str]) -> dict:
+    # Secure columns are dropped here, so the LLM never sees them and the
+    # validator treats them as non-existent.
+    columns = [
+        column
+        for column in inspector.get_columns(name)
+        if f"{name}.{column['name']}".lower() not in excluded_columns
+    ]
 
     primary_key: list = []
     foreign_keys: list = []
@@ -42,30 +48,23 @@ def _describe(inspector, name: str, kind: str) -> dict:
 
 
 def get_database_schema() -> dict:
-    """
-    Inspect the connected MySQL database.
-
-    Returns tables (and views) with columns, comments, primary keys and
-    foreign keys. Does not retrieve actual table records.
-    Honors SCHEMA_EXCLUDE_TABLES and SCHEMA_INCLUDE_VIEWS.
-    """
     settings = get_settings()
     inspector = inspect(get_engine())
-    excluded = {name.lower() for name in settings.SCHEMA_EXCLUDE_TABLES}
+    excluded_tables = {name.lower() for name in settings.SCHEMA_EXCLUDE_TABLES}
+    excluded_columns = {name.lower() for name in settings.SCHEMA_EXCLUDE_COLUMNS}
 
     objects = [(n, "table") for n in inspector.get_table_names()]
     if settings.SCHEMA_INCLUDE_VIEWS:
         objects += [(n, "view") for n in inspector.get_view_names()]
 
     return {
-        name: _describe(inspector, name, kind)
+        name: _describe(inspector, name, kind, excluded_columns)
         for name, kind in objects
-        if name.lower() not in excluded
+        if name.lower() not in excluded_tables
     }
 
 
 def format_schema_for_prompt(schema: dict) -> str:
-    """Convert the discovered schema into readable text for the SQL-generation LLM."""
     lines = ["Database dialect: MySQL", ""]
 
     for name, details in schema.items():
@@ -95,17 +94,14 @@ def format_schema_for_prompt(schema: dict) -> str:
 
 @lru_cache(maxsize=1)
 def get_cached_schema() -> dict:
-    """Cached structured schema (used by the validator on every query)."""
     return get_database_schema()
 
 
 @lru_cache(maxsize=1)
 def get_schema_prompt() -> str:
-    """Cached formatted schema for the LLM prompt."""
     return format_schema_for_prompt(get_cached_schema())
 
 
 def refresh_schema_cache() -> None:
-    """Call after the database structure changes."""
     get_cached_schema.cache_clear()
     get_schema_prompt.cache_clear()
